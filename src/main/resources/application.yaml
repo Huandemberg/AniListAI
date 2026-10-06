@@ -1,3 +1,23 @@
 spring:
   application:
     name: AniListAI
+
+  datasource:
+    url: ${database.url}
+    username: ${database.username}
+    password: ${database.password}
+    driver-class-name: ${database.driver-class-name}
+
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: true
+
+  flyway:
+    enabled: true
+    location: classpath:db/migration
+
+  springdoc:
+    api-docs:
+      path: /api/api-docs
+    swagger-ui:
+      path: /swagger/index.html
