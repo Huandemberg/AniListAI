@@ -19,6 +19,7 @@ public class AnimeItem {
 
     private String name;
 
+    @Enumerated(EnumType.STRING)
     private Demography demography;
 
     private Integer quantityEp;

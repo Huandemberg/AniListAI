@@ -21,3 +21,8 @@ spring:
       path: /api/api-docs
     swagger-ui:
       path: /swagger/index.html
+
+gemini:
+  api:
+    url: https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
+    key: ${api.key}
