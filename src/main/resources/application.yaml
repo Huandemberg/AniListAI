@@ -24,5 +24,8 @@ spring:
 
 gemini:
   api:
-    url: https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
+    url: https://generativelanguage.googleapis.com/v1beta/models
     key: ${api.key}
+    # Tentados em ordem: se um retornar 503/429 (sobrecarga) ou 404 (modelo inexistente), passa para o proximo.
+    # Aliases "-latest" sempre apontam para um modelo atual, entao nao sao aposentados.
+    models: gemini-flash-lite-latest,gemini-flash-latest
