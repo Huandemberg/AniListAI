@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AniListAI — Recomendações de animes</title>
+  <meta name="description" content="Escolha animes que você gosta e receba recomendações geradas por IA.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <h1 class="brand">Ani<span>List</span>AI</h1>
+      <p class="tagline">Escolha os animes que você ama e deixe a IA sugerir o próximo.</p>
+    </div>
+  </header>
+
+  <main id="main" class="container layout">
+    <!-- Coluna principal: busca + recomendações -->
+    <div class="main-col">
+
+      <!-- Busca no MyAnimeList -->
+      <section class="panel" aria-labelledby="search-title">
+        <h2 id="search-title" class="panel-title">
+          <span class="step" aria-hidden="true">1</span> Buscar animes
+        </h2>
+        <form id="search-form" class="search-form" novalidate>
+          <label for="search-input" class="label">Nome do anime</label>
+          <div class="search-row">
+            <input id="search-input" name="name" type="search" class="input"
+                   placeholder="Ex.: Naruto, Frieren, Monster..." autocomplete="off"
+                   minlength="3" aria-describedby="search-hint search-status" required>
+            <label for="search-limit" class="visually-hidden">Quantidade de resultados</label>
+            <select id="search-limit" class="input select" title="Quantidade de resultados">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="20">20</option>
+            </select>
+            <button id="search-btn" type="submit" class="btn btn-primary">Buscar</button>
+          </div>
+          <p id="search-hint" class="hint">Digite pelo menos 3 caracteres e pressione Enter.</p>
+        </form>
+
+        <div id="search-status" class="status" role="status" aria-live="polite"></div>
+        <ul id="search-results" class="card-grid" aria-label="Resultados da busca"></ul>
+      </section>
+
+      <!-- Recomendações -->
+      <section class="panel" aria-labelledby="recs-title">
+        <h2 id="recs-title" class="panel-title">
+          <span class="step" aria-hidden="true">3</span> Recomendações
+        </h2>
+        <div id="recs-status" class="status" role="status" aria-live="polite"></div>
+        <div id="recs-empty" class="empty">
+          Selecione alguns animes e clique em <strong>Gerar recomendações</strong>.
+        </div>
+        <ol id="recs-list" class="recs-list" aria-label="Animes recomendados"></ol>
+      </section>
+    </div>
+
+    <!-- Coluna lateral: seleção -->
+    <aside class="side-col" aria-labelledby="selection-title">
+      <section class="panel sticky">
+        <h2 id="selection-title" class="panel-title">
+          <span class="step" aria-hidden="true">2</span> Minha seleção
+        </h2>
+
+        <div class="progress-wrap">
+          <div class="progress-text">
+            <span id="selection-count" aria-live="polite">0/4</span>
+            <span id="selection-msg" class="muted">Sugerimos 4 animes (máx. 10)</span>
+          </div>
+          <div class="progress" role="progressbar" aria-label="Progresso da seleção"
+               aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" id="selection-progress">
+            <div class="progress-bar" id="selection-bar"></div>
+          </div>
+        </div>
+
+        <ul id="selection-list" class="selection-list" aria-label="Animes selecionados"></ul>
+        <p id="selection-empty" class="empty small">Nenhum anime selecionado ainda.</p>
+
+        <div class="selection-actions">
+          <button id="generate-btn" type="button" class="btn btn-accent btn-block" disabled>
+            Gerar recomendações
+          </button>
+          <button id="clear-btn" type="button" class="btn btn-ghost btn-block" disabled>
+            Limpar seleção
+          </button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      Dados do MyAnimeList · Recomendações geradas pelo Gemini
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
