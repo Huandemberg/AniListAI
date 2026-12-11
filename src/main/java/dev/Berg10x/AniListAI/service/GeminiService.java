@@ -1,6 +1,10 @@
 package dev.Berg10x.AniListAI.service;
 
+import dev.Berg10x.AniListAI.dto.RecommendationRequest.SelectedAnime;
+import dev.Berg10x.AniListAI.dto.RecommendationResponse;
 import dev.Berg10x.AniListAI.model.AnimeItem;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,18 +37,70 @@ public class GeminiService {
     @Value("${gemini.api.models}")
     private List<String> models;
 
-    public GeminiService(WebClient webClient) {
+    /** Quantidade de animes que o Gemini deve recomendar. */
+    private static final int RECOMMENDATION_COUNT = 4;
+
+    /**
+     * Formato da resposta exigido do Gemini (structured output), para que o
+     * frontend receba uma lista pronta em vez de texto livre.
+     */
+    private static final Map<String, Object> RESPONSE_SCHEMA = Map.of(
+            "type", "OBJECT",
+            "properties", Map.of(
+                    "recommendations", Map.of(
+                            "type", "ARRAY",
+                            "items", Map.of(
+                                    "type", "OBJECT",
+                                    "properties", Map.of(
+                                            "name", Map.of("type", "STRING"),
+                                            "demography", Map.of(
+                                                    "type", "STRING",
+                                                    "enum", List.of("SHONEN", "SEINEN", "SHOUJO", "JOSEI"),
+                                                    "nullable", true),
+                                            "reason", Map.of("type", "STRING")
+                                    ),
+                                    "required", List.of("name", "reason")
+                            )
+                    )
+            ),
+            "required", List.of("recommendations")
+    );
+
+    private final ObjectMapper objectMapper;
+
+    public GeminiService(WebClient webClient, ObjectMapper objectMapper) {
         this.webClient = webClient;
+        this.objectMapper = objectMapper;
     }
 
-    public Mono<String> gererateAniList(List<AnimeItem> animeItems) {
+    /** Recomendação a partir dos animes salvos no banco. */
+    public Mono<RecommendationResponse> gererateAniList(List<AnimeItem> animeItems) {
 
-        String animes = animeItems.stream()
-                .map(item -> String.format("%s - Demography: %s, QuantityEp: %d",
-                        item.getName(), item.getDemography(), item.getQuantityEp()))
+        List<SelectedAnime> animes = animeItems.stream()
+                .map(item -> new SelectedAnime(item.getName(), item.getQuantityEp(), item.getDemography()))
+                .toList();
+
+        return recommend(animes);
+    }
+
+    /** Recomendação a partir dos animes escolhidos pelo usuário (por exemplo, vindos da busca do MAL). */
+    public Mono<RecommendationResponse> recommend(List<SelectedAnime> selected) {
+
+        String animes = selected.stream()
+                .map(item -> String.format("- %s (demografia: %s, episódios: %s)",
+                        item.name(),
+                        item.demography() != null ? item.demography() : "desconhecida",
+                        item.quantityEp() != null && item.quantityEp() > 0 ? item.quantityEp() : "desconhecido"))
                 .collect(Collectors.joining("\n"));
 
-        String prompt = "Me sugira uma lista de 4 animes baseado na lista de animes que irei passar a seguir: \n" + animes;
+        String prompt = """
+                Com base nos animes que eu gosto, listados abaixo, me recomende %d animes diferentes \
+                (não repita nenhum da lista). Para cada um, informe o nome como aparece no MyAnimeList, \
+                a demografia e um motivo curto, em português, explicando a relação com os animes que eu gosto.
+
+                %s
+                """.formatted(RECOMMENDATION_COUNT, animes);
+
         Map<String, Object> requestBody = Map.of(
                 "contents", List.of(
                         Map.of(
@@ -52,10 +108,28 @@ public class GeminiService {
                                         Map.of("text", prompt)
                                 )
                         )
+                ),
+                "generationConfig", Map.of(
+                        "responseMimeType", "application/json",
+                        "responseSchema", RESPONSE_SCHEMA
                 )
         );
 
-        return callWithFallback(requestBody, 0);
+        return callWithFallback(requestBody, 0)
+                .map(this::parseRecommendations);
+    }
+
+    private RecommendationResponse parseRecommendations(String json) {
+        try {
+            RecommendationResponse response = objectMapper.readValue(json, RecommendationResponse.class);
+            if (response.recommendations() == null) {
+                return new RecommendationResponse(List.of());
+            }
+            return response;
+        } catch (JacksonException ex) {
+            log.error("Resposta do Gemini não é um JSON válido: {}", json, ex);
+            return new RecommendationResponse(List.of());
+        }
     }
 
     private Mono<String> callWithFallback(Map<String, Object> requestBody, int index) {
@@ -118,7 +192,8 @@ public class GeminiService {
                 }
             }
         }
-        return "Nenhuma recomendação foi gerada";
+        // Nenhuma recomendação foi gerada
+        return "{\"recommendations\": []}";
     }
 
 }
