@@ -2,7 +2,6 @@ package dev.Berg10x.AniListAI.service;
 
 import dev.Berg10x.AniListAI.dto.RecommendationRequest.SelectedAnime;
 import dev.Berg10x.AniListAI.dto.RecommendationResponse;
-import dev.Berg10x.AniListAI.model.AnimeItem;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -71,16 +70,6 @@ public class GeminiService {
     public GeminiService(WebClient webClient, ObjectMapper objectMapper) {
         this.webClient = webClient;
         this.objectMapper = objectMapper;
-    }
-
-    /** Recomendação a partir dos animes salvos no banco. */
-    public Mono<RecommendationResponse> gererateAniList(List<AnimeItem> animeItems) {
-
-        List<SelectedAnime> animes = animeItems.stream()
-                .map(item -> new SelectedAnime(item.getName(), item.getQuantityEp(), item.getDemography()))
-                .toList();
-
-        return recommend(animes);
     }
 
     /** Recomendação a partir dos animes escolhidos pelo usuário (por exemplo, vindos da busca do MAL). */
