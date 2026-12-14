@@ -148,6 +148,16 @@ img { max-width: 100%; display: block; }
 .input::placeholder { color: #7d7ca3; }
 .input:focus-visible { border-color: var(--primary); }
 .select { flex: 0 0 auto; width: auto; }
+.select-sm { padding: .3rem .5rem; margin-left: .25rem; }
+.select:disabled { opacity: .5; }
+
+/* ---------- Perfil do MAL ---------- */
+.step-alt { font-size: .75rem; text-transform: uppercase; }
+.filter-group { border: 0; padding: 0; margin: 1rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.filter-group legend { padding: 0; }
+.radio { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; min-height: 2.25rem; }
+.radio-row { display: inline-flex; align-items: center; gap: .25rem; }
+.radio input { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; }
 .hint { margin: .4rem 0 0; color: var(--muted); font-size: .875rem; }
 
 /* ---------- Botões ---------- */

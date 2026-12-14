@@ -10,6 +10,8 @@
   const MAX_SELECTION = 10;   // limite máximo
   const MIN_QUERY = 3;        // mínimo de caracteres exigido pelo MAL
   const STORAGE_KEY = 'anilistai.selection.v1';
+  const PROFILE_KEY = 'anilistai.profile.v1';
+  const MAL_USERNAME = /^[A-Za-z0-9_-]{2,16}$/; // formato de usuário aceito pelo MAL
 
   const DEMO_LABELS = {
     SHONEN: 'Shonen',
@@ -37,7 +39,12 @@
     clearBtn: $('clear-btn'),
     recsStatus: $('recs-status'),
     recsEmpty: $('recs-empty'),
-    recsList: $('recs-list')
+    recsList: $('recs-list'),
+    profileForm: $('profile-form'),
+    profileInput: $('profile-input'),
+    profileScore: $('profile-score'),
+    profileBtn: $('profile-btn'),
+    profileStatus: $('profile-status')
   };
 
   // ---------- Estado ----------
@@ -329,19 +336,81 @@
   }
 
   // ---------- Recomendações ----------
-  async function generate() {
-    if (selection.length === 0 || generating) return;
+
+  /** Habilita/desabilita todos os botões que geram recomendações. */
+  function updateBusy() {
+    renderSelection();
+    els.profileBtn.disabled = generating;
+  }
+
+  /**
+   * Fluxo comum de geração: mostra o carregamento, faz a requisição e exibe o resultado.
+   *
+   * @param button   botão que disparou (mostra "Gerando..." enquanto espera)
+   * @param request  função que faz o fetch e devolve a Response
+   * @param messages textos específicos de cada origem:
+   *   success(n), empty, noContent, errorSuffix e errorFor(res) (opcional, para status específicos)
+   */
+  async function runGeneration(button, request, messages) {
+    if (generating) return;
 
     generating = true;
-    renderSelection();
-    els.generateBtn.textContent = 'Gerando...';
-    els.generateBtn.setAttribute('aria-busy', 'true');
+    const idleLabel = button.textContent.trim();
+    button.textContent = 'Gerando...';
+    button.setAttribute('aria-busy', 'true');
+    updateBusy();
     setStatus(els.recsStatus, 'loading', 'Consultando a IA... isso pode levar alguns segundos.');
     els.recsEmpty.hidden = true;
     els.recsList.textContent = '';
 
     // Leva a área de recomendações para a tela
     els.recsStatus.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    try {
+      const res = await request();
+
+      // 204: não havia animes suficientes para gerar (ex.: nenhum com a nota mínima)
+      if (res.status === 204) {
+        setStatus(els.recsStatus, 'info', messages.noContent);
+        els.recsEmpty.hidden = false;
+        return;
+      }
+      if (!res.ok) {
+        const specific = messages.errorFor && messages.errorFor(res);
+        throw new Error(specific || await friendlyError(res, 'Não foi possível gerar recomendações.'));
+      }
+
+      const data = await res.json();
+      const recs = data && Array.isArray(data.recommendations) ? data.recommendations : [];
+
+      if (recs.length === 0) {
+        setStatus(els.recsStatus, 'info', messages.empty);
+        els.recsEmpty.hidden = false;
+      } else {
+        setStatus(els.recsStatus, 'info', messages.success(recs.length));
+        renderRecommendations(recs);
+      }
+    } catch (err) {
+      const msg = err instanceof TypeError
+        ? 'Falha de conexão com o servidor. Verifique se ele está em execução.'
+        : (err.message || 'Erro inesperado ao gerar recomendações.');
+      setStatus(els.recsStatus, 'error', msg + (messages.errorSuffix || ''));
+      els.recsEmpty.hidden = false;
+    } finally {
+      generating = false;
+      button.textContent = idleLabel;
+      button.removeAttribute('aria-busy');
+      updateBusy();
+    }
+  }
+
+  function recsCount(n) {
+    return n + (n === 1 ? ' recomendação gerada' : ' recomendações geradas');
+  }
+
+  /** Recomendações a partir dos animes selecionados na busca. */
+  function generate() {
+    if (selection.length === 0) return;
 
     const payload = {
       animes: selection.map((a) => ({
@@ -351,37 +420,91 @@
       }))
     };
 
-    try {
-      const res = await fetch('/generate', {
+    runGeneration(els.generateBtn,
+      () => fetch('/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(payload)
+      }),
+      {
+        success: (n) => recsCount(n) + '.',
+        empty: 'A IA não retornou recomendações. Tente novamente ou ajuste sua seleção.',
+        noContent: 'A IA não retornou recomendações. Tente novamente ou ajuste sua seleção.',
+        errorSuffix: ' Sua seleção foi mantida.'
       });
-      if (!res.ok) throw new Error(await friendlyError(res, 'Não foi possível gerar recomendações.'));
+  }
 
-      const data = await res.json();
-      const recs = data && Array.isArray(data.recommendations) ? data.recommendations : [];
+  // ---------- Perfil do MAL ----------
 
-      if (recs.length === 0) {
-        setStatus(els.recsStatus, 'info', 'A IA não retornou recomendações. Tente novamente ou ajuste sua seleção.');
-        els.recsEmpty.hidden = false;
-      } else {
-        setStatus(els.recsStatus, 'info',
-          recs.length + (recs.length === 1 ? ' recomendação gerada.' : ' recomendações geradas.'));
-        renderRecommendations(recs);
+  function profileFilter() {
+    const checked = els.profileForm.querySelector('input[name="profile-filter"]:checked');
+    return checked ? checked.value : 'all';
+  }
+
+  /** O seletor de nota só fica ativo com a opção "nota mínima". */
+  function syncScoreSelect() {
+    els.profileScore.disabled = profileFilter() !== 'score';
+  }
+
+  function loadProfile() {
+    try {
+      const data = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+      if (!data || typeof data !== 'object') return;
+      if (typeof data.username === 'string') els.profileInput.value = data.username;
+      const radio = els.profileForm.querySelector('input[name="profile-filter"][value="' +
+        (data.filter === 'score' ? 'score' : 'all') + '"]');
+      if (radio) radio.checked = true;
+      if ([...els.profileScore.options].some((o) => o.value === String(data.minScore))) {
+        els.profileScore.value = String(data.minScore);
       }
-    } catch (err) {
-      const msg = err instanceof TypeError
-        ? 'Falha de conexão com o servidor. Verifique se ele está em execução.'
-        : (err.message || 'Erro inesperado ao gerar recomendações.');
-      setStatus(els.recsStatus, 'error', msg + ' Sua seleção foi mantida.');
-      els.recsEmpty.hidden = false;
-    } finally {
-      generating = false;
-      els.generateBtn.textContent = 'Gerar recomendações';
-      els.generateBtn.removeAttribute('aria-busy');
-      renderSelection();
+    } catch (_) { /* dados inválidos: usa os padrões */ }
+    syncScoreSelect();
+  }
+
+  function saveProfile() {
+    try {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({
+        username: els.profileInput.value.trim(),
+        filter: profileFilter(),
+        minScore: Number(els.profileScore.value)
+      }));
+    } catch (_) { /* localStorage indisponível: segue sem persistir */ }
+  }
+
+  /** Recomendações a partir da lista de um usuário do MAL (toda ou só acima de uma nota). */
+  function generateFromProfile(event) {
+    event.preventDefault();
+    const username = els.profileInput.value.trim();
+
+    if (!MAL_USERNAME.test(username)) {
+      setStatus(els.profileStatus, 'error',
+        'Informe um usuário do MAL válido (2 a 16 letras, números, "_" ou "-").');
+      els.profileInput.focus();
+      return;
     }
+    setStatus(els.profileStatus, null);
+    saveProfile();
+
+    const minScore = profileFilter() === 'score' ? Number(els.profileScore.value) : null;
+    const scoreText = minScore === 10 ? 'nota 10' : 'nota ' + minScore + ' ou mais';
+    const url = '/generate/mal/' + encodeURIComponent(username) +
+      (minScore ? '?minScore=' + encodeURIComponent(minScore) : '');
+
+    runGeneration(els.profileBtn,
+      () => fetch(url, { headers: { Accept: 'application/json' } }),
+      {
+        success: (n) => recsCount(n) + ' com base na lista de "' + username + '"' +
+          (minScore ? ' (animes com ' + scoreText + ').' : ' (lista inteira).'),
+        empty: 'A IA não retornou recomendações. Tente novamente.',
+        noContent: minScore
+          ? 'Nenhum anime da lista de "' + username + '" tem ' + scoreText + '. Tente uma nota menor.'
+          : 'A lista de "' + username + '" está vazia.',
+        errorFor: (res) => {
+          if (res.status === 404) return 'Usuário "' + username + '" não encontrado no MyAnimeList.';
+          if (res.status === 403) return 'A lista de "' + username + '" é privada. Ela precisa ser pública no MAL.';
+          return null;
+        }
+      });
   }
 
   function renderRecommendations(recs) {
@@ -442,6 +565,10 @@
   // ---------- Eventos ----------
   els.searchForm.addEventListener('submit', search);
   els.generateBtn.addEventListener('click', generate);
+  els.profileForm.addEventListener('submit', generateFromProfile);
+  els.profileForm.addEventListener('change', (e) => {
+    if (e.target && e.target.name === 'profile-filter') syncScoreSelect();
+  });
   els.clearBtn.addEventListener('click', () => {
     if (window.confirm('Remover todos os animes da seleção?')) clearSelection();
   });
@@ -457,4 +584,5 @@
 
   // ---------- Inicialização ----------
   renderSelection();
+  loadProfile();
 })();

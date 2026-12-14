@@ -47,6 +47,47 @@
         <ul id="search-results" class="card-grid" aria-label="Resultados da busca"></ul>
       </section>
 
+      <!-- Alternativa: recomendar a partir da lista de um perfil do MAL -->
+      <section class="panel" aria-labelledby="profile-title">
+        <h2 id="profile-title" class="panel-title">
+          <span class="step step-alt" aria-hidden="true">ou</span> Usar um perfil do MyAnimeList
+        </h2>
+        <form id="profile-form" class="profile-form" novalidate>
+          <label for="profile-input" class="label">Usuário do MAL</label>
+          <div class="search-row">
+            <input id="profile-input" name="username" type="text" class="input"
+                   placeholder="Ex.: Xinil" autocomplete="username" spellcheck="false"
+                   maxlength="16" aria-describedby="profile-hint" required>
+            <button id="profile-btn" type="submit" class="btn btn-accent">Gerar pelo perfil</button>
+          </div>
+
+          <fieldset class="filter-group">
+            <legend class="label">Animes usados como base</legend>
+            <label class="radio">
+              <input type="radio" name="profile-filter" value="all" checked>
+              Todos os animes da lista
+            </label>
+            <span class="radio-row">
+              <label class="radio">
+                <input type="radio" name="profile-filter" value="score">
+                Só os com nota mínima
+              </label>
+              <label for="profile-score" class="visually-hidden">Nota mínima</label>
+              <select id="profile-score" class="input select select-sm" disabled>
+                <option value="10">10</option>
+                <option value="9">9+</option>
+                <option value="8" selected>8+</option>
+                <option value="7">7+</option>
+                <option value="6">6+</option>
+                <option value="5">5+</option>
+              </select>
+            </span>
+          </fieldset>
+          <p id="profile-hint" class="hint">A lista precisa ser pública. Animes que já estão nela não são recomendados.</p>
+        </form>
+        <div id="profile-status" class="status" role="status" aria-live="polite"></div>
+      </section>
+
       <!-- Recomendações -->
       <section class="panel" aria-labelledby="recs-title">
         <h2 id="recs-title" class="panel-title">
@@ -54,7 +95,8 @@
         </h2>
         <div id="recs-status" class="status" role="status" aria-live="polite"></div>
         <div id="recs-empty" class="empty">
-          Selecione alguns animes e clique em <strong>Gerar recomendações</strong>.
+          Selecione alguns animes e clique em <strong>Gerar recomendações</strong>,
+          ou informe um usuário do MAL e clique em <strong>Gerar pelo perfil</strong>.
         </div>
         <ol id="recs-list" class="recs-list" aria-label="Animes recomendados"></ol>
       </section>
