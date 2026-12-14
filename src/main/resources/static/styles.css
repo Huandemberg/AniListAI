@@ -104,7 +104,7 @@ img { max-width: 100%; display: block; }
 .main-col { display: grid; gap: 1.5rem; min-width: 0; }
 
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   /* Em telas pequenas, a seleção vem logo após a busca */
   .side-col { order: -1; }
   .sticky { position: static !important; }
@@ -265,9 +265,12 @@ img { max-width: 100%; display: block; }
 }
 .progress.done .progress-bar { background: linear-gradient(90deg, var(--success), #2bb7a0); }
 
-.selection-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.side-col { min-width: 0; }
+/* minmax(0, 1fr): impede que nomes longos alarguem a coluna além do painel */
+.selection-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .selection-item {
   display: flex; align-items: center; gap: .65rem;
+  min-width: 0; overflow: hidden;
   padding: .5rem;
   background: var(--panel-2);
   border: 1px solid var(--border);
